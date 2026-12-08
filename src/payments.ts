@@ -27,7 +27,7 @@ import {
   safeBase64Encode,
   toJsonSafe,
 } from "x402/shared";
-import { PaymentPayloadSchema, type Network, type PaymentRequirements } from "x402/types";
+import { PaymentPayloadSchema, type PaymentRequirements } from "x402/types";
 import { useFacilitator } from "x402/verify";
 
 // ---------------------------------------------------------------------------
@@ -44,6 +44,14 @@ export const DEFAULT_SOLANA_PAY_TO = "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3Ww
  * for when that call fails — it is PayAI's sponsor account.
  */
 const FALLBACK_SOLANA_FEE_PAYER = "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4";
+
+/**
+ * The four networks this service can run its rails on. x402 1.x declares its
+ * own `Network` type against zod 3, and under the zod 4 override that clears
+ * GHSA-mrhx-c7xc-m3w5 that type resolves to the enum's index keys instead of
+ * the network names, so the rails are typed here instead.
+ */
+export type Network = "base" | "base-sepolia" | "solana" | "solana-devnet";
 
 export const EVM_NETWORK: Network = process.env.NETWORK === "base" ? "base" : "base-sepolia";
 
