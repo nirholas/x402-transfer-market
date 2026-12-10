@@ -1,7 +1,7 @@
 {
   "name": "x402-transfer-market",
   "version": "0.1.0",
-  "description": "Transfer or resell held bookings between wallets — signed listings and reassigned booking tokens, all in-response",
+  "description": "Resell held bookings between wallets: signed booking tokens, listings and transfer receipts behind an x402 paywall, USDC on Base or Solana.",
   "license": "Apache-2.0",
   "author": "nirholas <nichxbt@gmail.com>",
   "type": "module",
@@ -23,7 +23,12 @@
     "resale",
     "secondary-market",
     "bookings",
-    "tokens"
+    "tokens",
+    "typescript",
+    "express",
+    "http-402",
+    "paywall",
+    "booking-tokens"
   ],
   "scripts": {
     "dev": "tsx src/server.ts",

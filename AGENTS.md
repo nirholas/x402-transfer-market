@@ -4,38 +4,42 @@ Operating notes for AI coding agents (Claude Code, Codex, Cursor, Copilot and ot
 
 ## What this repository is
 
-Transfer or resell held bookings between wallets - signed listings and reassigned booking tokens, all in-response
+x402-transfer-market is a TypeScript Express service that resells held bookings between wallets behind an x402 paywall (USDC on Base or Solana). Two routes are paid: `POST /list` (flat $0.005) and `POST /buy/:listingId` (the listing's own ask, floor $0.25 for an unknown listing). Everything else is free. State is file-based and artifacts are HMAC-SHA256 signed. It is a demo: booking tokens are minted by a free route, not tied to a real reservation system.
 
 - Homepage: https://nirholas.github.io/x402-transfer-market/
 - Source: https://github.com/nirholas/x402-transfer-market
-- Primary language: TypeScript
+- Language: TypeScript, Node `^22.20.0 || >=24.5.0`, port 4023
 - License: Apache License 2.0 (see the LICENSE file)
 
 ## Repository layout
 
-- `docs/`
-- `examples/`
-- `public/`
-- `src/`
-- `README.md`
-- `LICENSE`
-- `package.json`
+- `src/server.ts`: Express app, paywall config, routes
+- `src/payments.ts`: dual-rail x402 paywall (per-rail facilitator, settles before the handler runs)
+- `src/service.ts`: mint, list, buy logic, ask limits (`LIST_FEE`, `MIN_ASK`, `MAX_ASK`, `DEFAULT_ASK`)
+- `src/sign.ts`: HMAC-SHA256 signing and `verify`; `SIGNING_SECRET` defaults to a public dev value
+- `src/store.ts`: JSON file store under `DATA_DIR` (`tokens.json`, `listings.json`, `transfers.json`)
+- `src/wallet.ts`: EVM and Solana wallet parsing; `src/checkout.ts`: Solana helper for the browser modal; `src/schemas.ts`: route output schemas
+- `public/`: browser demo and `/.well-known/x402`; `docs/`: GitHub Pages site (legacy build from `main:/docs`); `examples/`: client and curl walkthrough
+- `skill.md`, `openapi.json`, `llms.txt`, `llms-full.txt`: agent-facing docs, keep them in step with `src/`
+- `vendor/bigint-buffer`: patched dependency referenced from `package.json` overrides
 
 ## Setup
 
 ```bash
 npm install
+cp .env.example .env
 ```
 
 ## Commands
 
 | Task | Command |
 |---|---|
-| dev | `npm run dev` |
-| start | `npm start` |
+| dev server | `npm run dev` |
 | build | `npm run build` |
+| start built server | `npm start` |
+| example paid client | `PRIVATE_KEY=0x... npm run client` |
 
-Run the test and lint commands above before you consider a change finished. If a command fails on code you did not touch, say so in your report instead of silently skipping it.
+There is no test suite and no lint script. Run `npm run build` (tsc) before finishing a change. Because payment settles before the handlers run, validate input in a way that does not charge callers when you change routes.
 
 ## Conventions
 
