@@ -48,7 +48,7 @@
     "@types/express": "^4.17.21",
     "@types/node": "^22.10.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.7.3",
+    "typescript": "^7.0.2",
     "viem": "^2.58.10",
     "x402-fetch": "^1.2.0",
     "bigint-buffer": "file:vendor/bigint-buffer"
