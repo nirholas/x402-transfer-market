@@ -37,7 +37,7 @@
     "client": "tsx examples/agent-client.ts"
   },
   "dependencies": {
-    "dotenv": "^16.4.5",
+    "dotenv": "^18.0.10",
     "express": "^4.21.2",
     "x402": "^1.2.0",
     "@solana/spl-token": "^0.4.9",
