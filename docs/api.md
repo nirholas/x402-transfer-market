@@ -2,9 +2,13 @@
 
 Base URL: `http://localhost:4023` in development.
 
-All paid routes speak **x402** and offer **two rails** — USDC on Base (EVM) and
-USDC on Solana. The 402 challenge lists both; your client picks one. The
-purchased artifact is always in the `200` body.
+All paid routes speak **x402 v2** and offer **two rails** — USDC on Base (EVM) and
+USDC on Solana, with CAIP-2 network ids. The 402 challenge (in the `PAYMENT-REQUIRED`
+header and the body) lists both; your client picks one and retries with
+`PAYMENT-SIGNATURE`. The purchased artifact is always in the `200` body and the
+facilitator's receipt (`{ success, transaction, network, payer }`) in `PAYMENT-RESPONSE`.
+`POST /list` settles only if it answers below 400 (and withdraws the listing if the
+fee then fails to settle); `POST /buy/:listingId` settles before the handler.
 
 | Route | Price | Returns |
 |---|---|---|
@@ -84,8 +88,8 @@ PRIVATE_KEY=0x... npm run client
   "algorithm": "HMAC-SHA256",
   "settlement": {
     "rail": "evm",
-    "network": "base-sepolia",
-    "transaction": "0xabc…",
+    "network": "eip155:84532",
+    "transaction": null,
     "payer": "0xPayer…",
     "amount": "5000"
   }
@@ -96,19 +100,22 @@ PRIVATE_KEY=0x... npm run client
 
 ```json
 {
-  "x402Version": 1,
-  "error": "X-PAYMENT header is required",
+  "x402Version": 2,
+  "error": "PAYMENT-SIGNATURE header is required",
+  "resource": {
+    "url": "http://localhost:4023/list",
+    "description": "List a booking token you hold. Returns the signed listing.",
+    "mimeType": "application/json",
+    "serviceName": "x402-transfer-market"
+  },
   "accepts": [
     {
       "scheme": "exact",
-      "network": "base-sepolia",
-      "maxAmountRequired": "5000",
-      "resource": "http://localhost:4023/list",
-      "description": "List a booking token you hold. Returns the signed listing.",
-      "mimeType": "application/json",
+      "network": "eip155:84532",
+      "amount": "5000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
       "maxTimeoutSeconds": 120,
-      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "extra": {
         "name": "USDC",
         "version": "2"
@@ -116,19 +123,17 @@ PRIVATE_KEY=0x... npm run client
     },
     {
       "scheme": "exact",
-      "network": "solana-devnet",
-      "maxAmountRequired": "5000",
-      "resource": "http://localhost:4023/list",
-      "description": "List a booking token you hold. Returns the signed listing.",
-      "mimeType": "application/json",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "amount": "5000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
       "maxTimeoutSeconds": 120,
-      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "extra": {
-        "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
+        "feePayer": "<the facilitator's fee payer>"
       }
     }
-  ]
+  ],
+  "extensions": { "bazaar": { "info": { … }, "schema": { … } } }
 }
 ```
 
@@ -136,7 +141,7 @@ PRIVATE_KEY=0x... npm run client
 
 | Status | Code | Meaning |
 |---|---|---|
-| 403 | `NOT_HOLDER` | holderKey does not match the current holder |
+| 403 | `NOT_HOLDER` | holderKey does not match the current holder (not charged) |
 | 404 | `TOKEN_NOT_FOUND` | Unknown tokenId |
 | 409 | `ALREADY_LISTED` | Token is already on the market |
 | 410 | `TOKEN_EXPIRED` | The reservation start time has passed |
@@ -256,7 +261,7 @@ PRIVATE_KEY=0x... npm run client
   },
   "settlement": {
     "rail": "solana",
-    "network": "solana-devnet",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "transaction": "5Kq…signature…",
     "payer": "BuyerPubkey…",
     "amount": "750000"
@@ -268,19 +273,22 @@ PRIVATE_KEY=0x... npm run client
 
 ```json
 {
-  "x402Version": 1,
-  "error": "X-PAYMENT header is required",
+  "x402Version": 2,
+  "error": "PAYMENT-SIGNATURE header is required",
+  "resource": {
+    "url": "http://localhost:4023/buy/:listingId",
+    "description": "Buy a listing. Returns the booking token reassigned to the buyer's wallet, re-signed, with a fresh holderKey and a signed transfer receipt.",
+    "mimeType": "application/json",
+    "serviceName": "x402-transfer-market"
+  },
   "accepts": [
     {
       "scheme": "exact",
-      "network": "base-sepolia",
-      "maxAmountRequired": "750000",
-      "resource": "http://localhost:4023/buy/:listingId",
-      "description": "Buy a listing. Returns the booking token reassigned to the buyer's wallet, re-signed, with a fresh holderKey and a signed transfer receipt.",
-      "mimeType": "application/json",
+      "network": "eip155:84532",
+      "amount": "750000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
       "maxTimeoutSeconds": 120,
-      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "extra": {
         "name": "USDC",
         "version": "2"
@@ -288,19 +296,17 @@ PRIVATE_KEY=0x... npm run client
     },
     {
       "scheme": "exact",
-      "network": "solana-devnet",
-      "maxAmountRequired": "750000",
-      "resource": "http://localhost:4023/buy/:listingId",
-      "description": "Buy a listing. Returns the booking token reassigned to the buyer's wallet, re-signed, with a fresh holderKey and a signed transfer receipt.",
-      "mimeType": "application/json",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "amount": "750000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
       "maxTimeoutSeconds": 120,
-      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "extra": {
-        "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
+        "feePayer": "<the facilitator's fee payer>"
       }
     }
-  ]
+  ],
+  "extensions": { "bazaar": { "info": { … }, "schema": { … } } }
 }
 ```
 
@@ -315,8 +321,10 @@ PRIVATE_KEY=0x... npm run client
 | 410 | `LISTING_EXPIRED` | Listing expired |
 
 The 402 challenge is returned before the listing is resolved and before the buyer wallet is
-parsed, so the route's terms are discoverable without a live listing id — and payment settles
-before the sale is attempted. Confirm the listing with the free `GET /listings/:id` first.
+parsed, so the route's terms are discoverable without a live listing id. This route settles
+the payment before the sale is attempted, because the token must not move unless the
+buyer's USDC did; so a 400/404/409/410 here is charged. Confirm the listing with the free
+`GET /listings/:id` first.
 
 ---
 
@@ -428,7 +436,7 @@ curl -s http://localhost:4023/listings
       "algorithm": "HMAC-SHA256",
       "settlement": {
         "rail": "evm",
-        "network": "base-sepolia",
+        "network": "eip155:84532",
         "transaction": "0xabc…",
         "payer": "0xPayer…",
         "amount": "5000"
@@ -491,8 +499,8 @@ curl -s http://localhost:4023/listings/lst_YOUR_ID
   "algorithm": "HMAC-SHA256",
   "settlement": {
     "rail": "evm",
-    "network": "base-sepolia",
-    "transaction": "0xabc…",
+    "network": "eip155:84532",
+    "transaction": null,
     "payer": "0xPayer…",
     "amount": "5000"
   }
@@ -706,8 +714,8 @@ curl -s http://localhost:4023/health
 
 | Header | Direction | Meaning |
 |---|---|---|
-| `X-PAYMENT` | request | Base64 x402 payload. EVM: signed EIP-3009 authorization. Solana: signed serialized transaction. |
-| `X-PAYMENT-RESPONSE` | response | Base64 `{ success, rail, network, transaction, payer }` settlement receipt. |
+| `PAYMENT-SIGNATURE` | request | Base64 x402 payload. EVM: signed EIP-3009 authorization. Solana: signed serialized transaction. |
+| `PAYMENT-RESPONSE` | response | Base64 `{ success, rail, network, transaction, payer }` settlement receipt. |
 
 Paid responses also echo that receipt in the body under `settlement`, purely for
 convenience. It is attached **after** the artifact is signed and is excluded from

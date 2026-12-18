@@ -235,6 +235,22 @@ export function createListing(body: Record<string, unknown>): Signed<Listing> {
   return signed;
 }
 
+/**
+ * Undo `createListing` when its listing fee did not settle: drop the listing
+ * and return the token to its holder. Only an open listing is withdrawn.
+ */
+export function withdrawListing(listingId: string): void {
+  const listing = listings[listingId];
+  if (!listing || listing.status !== "open") return;
+  delete listings[listingId];
+  const token = tokens[listing.tokenId];
+  if (token && token.status === "listed") {
+    token.status = "held";
+    resignInPlace(token, "holderKey"); // token status moved — re-sign it
+  }
+  persist();
+}
+
 export function getListing(listingId: string): Signed<Listing> | undefined {
   const listing = listings[listingId];
   if (!listing) return undefined;

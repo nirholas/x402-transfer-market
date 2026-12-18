@@ -34,14 +34,14 @@ Wallets on either rail are accepted as a holder, seller payout target or buyer: 
 
 ## What the 402 asks for
 
-An unpaid request to a paid route returns `402` with an `accepts` array that quotes both rails: scheme `exact`, USDC with 6 decimals (so $0.005 is `5000` base units), `maxTimeoutSeconds` 120.
+The service speaks x402 v2. An unpaid request to a paid route returns `402` with the `PaymentRequired` object in the `PAYMENT-REQUIRED` header (base64) and as the JSON body. Its `accepts` array quotes both rails: scheme `exact`, CAIP-2 network ids, USDC with 6 decimals in `amount` (so $0.005 is `5000` atomic units), `maxTimeoutSeconds` 120; the route's input and output schema are in `extensions.bazaar`. Pay by retrying with a `PAYMENT-SIGNATURE` header; the receipt comes back in `PAYMENT-RESPONSE`. A v1 `X-PAYMENT` payload is refused with a 402 that says so (the browser checkout modal's v2 payload in `X-PAYMENT` is accepted, and its receipt is repeated in `X-PAYMENT-RESPONSE`).
 
-| Rail | Network (default) | Mainnet switch | Facilitator (env) |
-|---|---|---|---|
-| EVM | `base-sepolia` | `NETWORK=base` | `https://x402.org/facilitator` (`FACILITATOR_URL`) |
-| Solana | `solana-devnet` | `SOLANA_NETWORK=mainnet-beta` | `https://facilitator.payai.network` (`SOLANA_FACILITATOR_URL`) |
+| Rail | Network (default) | Mainnet switch |
+|---|---|---|
+| EVM | `eip155:84532` (Base Sepolia) | `NETWORK=base` (`eip155:8453`) |
+| Solana | follows `NETWORK`: `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` (Devnet) | mainnet `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` with `NETWORK=base`, or set `SOLANA_NETWORK` |
 
-Each rail is verified and settled by its own facilitator. The x402.org facilitator lists only test networks (checked 2026-12-10), so for `NETWORK=base` point `FACILITATOR_URL` at a facilitator that supports Base mainnet. On Solana the fee payer is the facilitator's sponsor, discovered from its `/supported` endpoint at first use (override with `SOLANA_FEE_PAYER`), so a payer needs USDC but no SOL.
+One facilitator, `FACILITATOR_URL`, verifies and settles both rails: `https://x402.org/facilitator` when both are testnets (it settles only Base Sepolia and Solana Devnet), `https://facilitator.payai.network` otherwise (free, no key). Rails it cannot settle are dropped at startup. On Solana the fee payer is the facilitator's, read from its `/supported` list, so a payer needs USDC but no SOL.
 
 The unpaid `POST /buy/:listingId` quote is the listing's ask when the listing exists and is open. For any other id it quotes the floor price `$0.25`, so that a probe can always read the terms (see Known limitations).
 
@@ -52,15 +52,15 @@ The unpaid `POST /buy/:listingId` quote is the listing's ask when the listing ex
 | `PAY_TO_ADDRESS` | suite demo address | EVM address that receives USDC. Set your own. |
 | `SOLANA_PAY_TO_ADDRESS` | suite demo address | Solana address that receives USDC. Set your own. |
 | `NETWORK` | `base-sepolia` | `base` for Base mainnet |
-| `SOLANA_NETWORK` | `devnet` | `mainnet-beta` or `solana` for mainnet |
-| `FACILITATOR_URL`, `SOLANA_FACILITATOR_URL` | see above | Per-rail facilitators |
+| `SOLANA_NETWORK` | follows `NETWORK` (Devnet with `base-sepolia`) | `devnet` or `mainnet-beta` to set it explicitly |
+| `FACILITATOR_URL` | x402.org on testnets, PayAI on mainnet | One facilitator for both rails |
 | `SIGNING_SECRET` | `dev-secret-change-me` | HMAC-SHA256 key for tokens, listings and receipts |
 | `MAX_ASK` | `5.00` | Highest allowed listing ask in USDC (lowest is `0.01`) |
 | `PORT`, `DATA_DIR` | `4023`, `data/` | Listen port, folder for `tokens.json`, `listings.json`, `transfers.json` |
 
 ## Known limitations
 
-- **Payment settles before the request is validated.** The paywall settles USDC and only then runs the handler (`src/payments.ts`, `settle` then `next()`). A `POST /list` with a wrong `holderKey`, an unknown, expired or already listed token or a bad `payoutTo` is charged $0.005 and then rejected. A `POST /buy` for an unknown, sold or expired listing is quoted $0.25 and charged it before the 404, 409 or 410, and a buyer who loses a race on a listing, or sends an invalid or self-purchase `buyer`, is charged the full ask. There is no automatic refund. Read `GET /listings/:id` before paying.
+- **`POST /buy` settles before the request is validated.** It reassigns the token and records the seller's payout, which must not happen unless the buyer's USDC moved, so the paywall settles first and only then runs the handler. A `POST /buy` for an unknown, sold or expired listing is quoted $0.25 and charged it before the 404, 409 or 410, and a buyer who loses a race on a listing, or sends an invalid or self-purchase `buyer`, is charged the full ask. There is no automatic refund. Read `GET /listings/:id` before paying. `POST /list` is different: it settles only after the listing is created, so a wrong `holderKey`, an unknown, expired or already listed token or a bad `payoutTo` is rejected without charge, and a listing whose fee fails to settle is withdrawn.
 - **The default `SIGNING_SECRET` is public** and the server prints no warning when it is unset. Anyone can forge tokens, listings and receipts against a deployment that keeps it.
 - **Sellers are not paid on-chain.** The buyer's USDC settles to `payTo`. The receipt only records `payout.status: "owed"` for the seller, so the operator has to send the money.
 - **Demo inventory.** `POST /bookings` mints tokens for any caller. There is no connection to a real venue.
@@ -78,16 +78,16 @@ The holder calls `POST /list` with the token id, the token's `holderKey`, an `as
 Listing costs a flat $0.005. The ask is clamped to 0.01 through `MAX_ASK` (5.00 by default); a missing or unparsable ask becomes 0.25.
 
 ### Which networks and wallets work?
-USDC on Base (`base-sepolia` by default, `base` for mainnet) and on Solana (`solana-devnet` by default). Holders, sellers and buyers can be an EVM address or a Solana public key, independent of which rail paid.
+USDC on Base (Base Sepolia, `eip155:84532`, by default; Base with `NETWORK=base`) and on Solana (Devnet by default; mainnet with `NETWORK=base`). Holders, sellers and buyers can be an EVM address or a Solana public key, independent of which rail paid.
 
 ### Does the seller get paid automatically?
 No. The buyer's payment goes to the operator's `payTo` address. The signed receipt records the amount owed to the seller and the address to pay (`payout.to`, `payout.amount`, status `owed`).
 
 ### Can I use it in production?
-Not as is. Set your own `payTo` addresses and `SIGNING_SECRET`, use mainnet-capable facilitators, replace the demo `POST /bookings` mint with your own source of real reservations, and read the known limitations above.
+Not as is. Set your own `payTo` addresses and `SIGNING_SECRET`, set `NETWORK=base` (the default facilitator then becomes PayAI's, which settles Base and Solana mainnet), replace the demo `POST /bookings` mint with your own source of real reservations, and read the known limitations above.
 
 ### How does an AI agent use it?
-Read [skill.md](skill.md) or `GET /.well-known/x402`, browse `GET /listings`, then call `POST /buy/:listingId`. An x402 client library handles the 402, signs the payment and retries with the `X-PAYMENT` header. [examples/agent-client.ts](examples/agent-client.ts) and [examples/mcp-tool.md](examples/mcp-tool.md) show both.
+Read [skill.md](skill.md) or `GET /.well-known/x402`, browse `GET /listings`, then call `POST /buy/:listingId`. An x402 v2 client library such as `@x402/fetch` handles the 402, signs the payment and retries with the `PAYMENT-SIGNATURE` header. [examples/agent-client.ts](examples/agent-client.ts) and [examples/mcp-tool.md](examples/mcp-tool.md) show both.
 
 ## Docs
 

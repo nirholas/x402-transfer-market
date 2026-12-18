@@ -1,41 +1,38 @@
 {
-  "x402Version": 1,
+  "x402Version": 2,
   "name": "x402-transfer-market",
   "description": "Transfer or resell held bookings between wallets — signed listings and reassigned booking tokens, all in-response",
   "homepage": "https://nirholas.github.io/x402-transfer-market/",
   "skill": "skill.md",
   "networks": [
-    "base-sepolia",
-    "base",
-    "solana-devnet",
-    "solana"
+    "eip155:84532",
+    "eip155:8453",
+    "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"
   ],
   "payTo": {
     "evm": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
     "solana": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW"
   },
-  "facilitators": {
-    "evm": "https://x402.org/facilitator",
-    "solana": "https://facilitator.payai.network"
-  },
+  "facilitator": "https://x402.org/facilitator",
   "resources": [
     {
       "resource": "POST /list",
       "description": "Pay the $0.005 listing fee to put a transferable booking token on the market. Returns the signed listing (token, booking details, ask, payout wallet, expiry) in the response body.",
       "price": "$0.005",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
           "price": "$0.005"
         },
         {
           "scheme": "exact",
-          "network": "solana-devnet",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
           "price": "$0.005"
@@ -151,19 +148,19 @@
       "resource": "POST /buy/:listingId",
       "description": "Buy a listed booking. Priced at the listing's own ask. Returns the booking token reassigned to the buyer wallet (signed, with a fresh holderKey) plus a signed transfer receipt naming the seller's payout.",
       "price": "$0.750",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
           "price": "$0.750"
         },
         {
           "scheme": "exact",
-          "network": "solana-devnet",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
           "price": "$0.750"
@@ -363,7 +360,7 @@
       "resource": "POST /bookings",
       "description": "Mint a booking token held by a wallet on either rail. Free — this is the market's inventory.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -459,7 +456,7 @@
       "resource": "GET /listings",
       "description": "Browse every open listing on the market.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -478,7 +475,7 @@
       "resource": "GET /listings/:id",
       "description": "One listing, including whether it is still open.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -489,7 +486,7 @@
       "resource": "GET /holdings/:wallet",
       "description": "Every booking token currently held by one wallet, on whichever rail it lives.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -511,7 +508,7 @@
       "resource": "GET /transfers/:id",
       "description": "A signed transfer receipt, including the seller payout it recorded.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -522,7 +519,7 @@
       "resource": "GET /stats",
       "description": "Tokens minted, listings open, transfers done, volume, and holders split by rail.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -550,7 +547,7 @@
       "resource": "POST /verify",
       "description": "Verify the HMAC-SHA256 signature of any token, listing or transfer receipt.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -566,7 +563,7 @@
       "resource": "GET /health",
       "description": "Liveness probe.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {

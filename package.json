@@ -1,6 +1,6 @@
 {
   "name": "x402-transfer-market",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Resell held bookings between wallets: signed booking tokens, listings and transfer receipts behind an x402 paywall, USDC on Base or Solana.",
   "license": "Apache-2.0",
   "author": "nirholas <nichxbt@gmail.com>",
@@ -37,21 +37,24 @@
     "client": "tsx examples/agent-client.ts"
   },
   "dependencies": {
-    "dotenv": "^18.0.10",
-    "express": "^5.3.0",
-    "x402": "^1.2.0",
     "@solana/spl-token": "^0.4.9",
-    "@solana/web3.js": "^3.2.1",
-    "@three-ws/x402-payment-modal": "^1.2.1"
+    "@solana/web3.js": "^1.99.0",
+    "@three-ws/x402-payment-modal": "^1.2.1",
+    "@x402/core": "^2.34.0",
+    "@x402/evm": "^2.34.0",
+    "@x402/extensions": "^2.34.0",
+    "@x402/svm": "^2.34.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@x402/fetch": "^2.34.0",
+    "bigint-buffer": "file:vendor/bigint-buffer",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "viem": "^2.58.10",
-    "x402-fetch": "^1.2.0",
-    "bigint-buffer": "file:vendor/bigint-buffer"
+    "viem": "^2.58.10"
   },
   "engines": {
     "node": "^22.20.0 || >=24.5.0"

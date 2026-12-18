@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { solanaCheckout } from "./checkout.js";
 import { paywall, payToBanner, withSettlement } from "./payments.js";
+import { liveManifest } from "./x402.js";
 import { ROUTE_SCHEMAS } from "./schemas.js";
 import {
   buyListing,
@@ -18,6 +19,7 @@ import {
   marketStats,
   mintToken,
   openListings,
+  withdrawListing,
 } from "./service.js";
 import { verify } from "./sign.js";
 import { WalletError } from "./wallet.js";
@@ -36,9 +38,15 @@ app.use(express.json({ limit: "64kb" }));
 // The challenge comes first, always. An unpaid request gets 402 and the full
 // `accepts` array before the listing id is resolved or the buyer wallet is
 // parsed, so a discovery probe (or any agent) can read this route's payment
-// terms without holding a live listing id. A closed or unknown listing, or a
-// malformed buyer, is the handler's business — after payment. Browse the free
-// `GET /listings` / `GET /listings/:id` before paying.
+// terms without holding a live listing id.
+//
+// POST /list settles only after the listing is created (a bad body is not
+// charged); if the fee then fails to settle, the listing is withdrawn.
+// POST /buy/:listingId settles BEFORE the handler: the handler reassigns the
+// booking token to the buyer and records the seller's payout as owed, which
+// must not happen unless the buyer's USDC has actually moved. So a closed or
+// unknown listing, or a malformed buyer, is the handler's business — after
+// payment. Browse the free `GET /listings` / `GET /listings/:id` before paying.
 app.use(
   paywall({
     "POST /list": {
@@ -55,6 +63,7 @@ app.use(
           ? `Buy booking ${open.booking.reference} at ${open.booking.venue} (${open.booking.kind}, party of ${open.booking.party})`
           : "Buy a listed booking token",
         outputSchema: ROUTE_SCHEMAS["POST /buy/:listingId"],
+        settleFirst: true,
       };
     },
   }),
@@ -111,6 +120,8 @@ app.post("/verify", (req, res) => {
 app.post("/list", (req, res) => {
   try {
     const listing = createListing(req.body ?? {});
+    // If the listing fee does not settle, take the listing back down.
+    res.locals.x402Rollback = () => withdrawListing(listing.listingId);
     res.status(201).json(withSettlement(listing, req));
   } catch (err) {
     return fail(res, err);
@@ -135,8 +146,13 @@ function fail(res: express.Response, err: unknown): void {
 }
 
 // ---- Static (demo page + /.well-known/x402) ---------------------------------
-app.get("/.well-known/x402", (_req, res) => {
-  res.type("application/json").send(readFileSync(path.join(ROOT, "public/.well-known/x402"), "utf8"));
+// Discovery manifest with the live rails (networks, payTo, facilitator).
+const MANIFEST = JSON.parse(readFileSync(path.join(ROOT, "public/.well-known/x402"), "utf8")) as Record<
+  string,
+  unknown
+>;
+app.get("/.well-known/x402", async (_req, res) => {
+  res.type("application/json").send(JSON.stringify(await liveManifest(MANIFEST), null, 2));
 });
 app.get("/skill.md", (_req, res) => {
   res.type("text/markdown").send(readFileSync(path.join(ROOT, "skill.md"), "utf8"));

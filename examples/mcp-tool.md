@@ -12,13 +12,23 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { privateKeyToAccount } from "viem/accounts";
-import { wrapFetchWithPayment } from "x402-fetch";
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
 
 const BASE = process.env.MARKET_URL ?? "http://localhost:4023";
-const payFetch = wrapFetchWithPayment(
-  fetch,
-  privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`),
+const MAX_PER_CALL = 1_000_000n; // $1.00 in USDC atomic units
+
+const client = new x402Client().register(
+  "eip155:*",
+  new ExactEvmScheme(privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`)),
 );
+// Spend cap: v2 receipts carry no amount, so check the requirement before signing.
+client.onBeforePaymentCreation(async ({ selectedRequirements }) =>
+  BigInt(selectedRequirements.amount) > MAX_PER_CALL
+    ? { abort: true, reason: `price ${selectedRequirements.amount} is over the per-call cap` }
+    : undefined,
+);
+const payFetch = wrapFetchWithPayment(fetch, client);
 
 const server = new McpServer({ name: "x402-transfer-market", version: "0.1.0" });
 
@@ -69,7 +79,7 @@ await server.connect(new StdioServerTransport());
 ```
 
 ```bash
-npm i @modelcontextprotocol/sdk zod viem x402-fetch
+npm i @modelcontextprotocol/sdk zod viem @x402/fetch @x402/evm
 ```
 
 ## 2. Register it with Claude Desktop
@@ -95,18 +105,18 @@ For Claude Code: `claude mcp add x402-transfer-market -- npx -y tsx /absolute/pa
 
 ## 3. Paying on Solana instead
 
-`wrapFetchWithPayment` covers the EVM rail. For the Solana rail, swap it for an
-x402 Solana client (or the browser modal's
-[`/server` helpers](https://www.npmjs.com/package/@three-ws/x402-payment-modal))
-and select the `solana-devnet` / `solana` entry from the 402 `accepts` array.
-That entry's `extra.feePayer` comes from the Solana facilitator
-(`SOLANA_FACILITATOR_URL`, PayAI by default), which is a different service from
-the EVM one. The tool definitions above do not change — only the fetch wrapper does.
+The client above registers the EVM scheme. For the Solana rail, register
+`ExactSvmScheme` from `@x402/svm/exact/client` for `"solana:*"` on the same client;
+it picks the Solana entry (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` on Devnet) from
+the 402 `accepts` array. That entry's `extra.feePayer` comes from the facilitator,
+which settles both rails. The tool definitions above do not change — only the
+client's registered schemes do.
 
 ## 4. Spending guardrails
 
 Give the MCP server its own funded key with a small balance. Every route here is
 sub-cent to a few cents, and the price is quoted in the 402 before anything is
-signed, so an agent can refuse a call whose price exceeds its budget.
+signed, so the `onBeforePaymentCreation` hook above refuses a call whose price
+exceeds its budget.
 
 Full endpoint reference: [skill.md](https://github.com/nirholas/x402-transfer-market/blob/main/skill.md).

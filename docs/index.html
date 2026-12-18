@@ -92,10 +92,10 @@ npm install &amp;&amp; npm run dev</pre>
 </header>
 
 <h2>Pay on either rail</h2>
-<p>Every paid route answers with a <strong>dual-rail 402</strong>. The <code>accepts</code> array carries one EVM entry and one Solana entry; your client (or the checkout modal) picks whichever wallet it has. Each rail settles through its own facilitator - no single one handles both.</p>
+<p>Every paid route answers with a <strong>dual-rail 402</strong>. It speaks x402 v2: the <code>PAYMENT-REQUIRED</code> header (and the body) carries an <code>accepts</code> array with one EVM entry and one Solana entry, using CAIP-2 network ids; your client (or the checkout modal) picks whichever wallet it has. One facilitator settles both rails: <code>x402.org/facilitator</code> on testnets, <code>facilitator.payai.network</code> on mainnet.</p>
 <div class="rails">
-  <div class="rail"><b>EVM · BASE</b>USDC on <code>base-sepolia</code> / <code>base</code><br><code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code><br><small>settled via <code>x402.org/facilitator</code></small></div>
-  <div class="rail"><b>SOLANA</b>USDC on <code>solana-devnet</code> / <code>solana</code><br><code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code><br><small>settled via <code>facilitator.payai.network</code></small></div>
+  <div class="rail"><b>EVM · BASE</b>USDC on <code>eip155:84532</code> (Base Sepolia) / <code>eip155:8453</code> (Base)<br><code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code></div>
+  <div class="rail"><b>SOLANA</b>USDC on <code>solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1</code> (Devnet) / <code>solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp</code> (mainnet)<br><code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code></div>
 </div>
 
 <h2>How a transfer works</h2>
@@ -126,10 +126,12 @@ npm install &amp;&amp; npm run dev</pre>
 </table></div>
 
 <h2>Quickstart</h2>
-<pre>import { wrapFetchWithPayment } from "x402-fetch";
+<pre>import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
 
-const payFetch = wrapFetchWithPayment(fetch, privateKeyToAccount(process.env.PRIVATE_KEY));
+const client = new x402Client().register("eip155:*", new ExactEvmScheme(privateKeyToAccount(process.env.PRIVATE_KEY)));
+const payFetch = wrapFetchWithPayment(fetch, client);
 
 // free: mint a booking token held by an EVM wallet
 const token = await (await fetch("http://localhost:4023/bookings", {

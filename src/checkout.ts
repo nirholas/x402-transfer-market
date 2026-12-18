@@ -8,15 +8,17 @@
  * server module does exactly that:
  *
  *   ?action=prepare → build the partially-signed v0 transaction the buyer signs
- *   ?action=encode  → wrap the signed transaction into the X-PAYMENT envelope
+ *   ?action=encode  → wrap the signed transaction into the x402 v2 payload (the
+ *                     modal sends it in its `X-PAYMENT` header, which
+ *                     payments.ts accepts for v2 payloads)
  *
  * The fee payer is the facilitator's sponsor account (`accept.extra.feePayer`,
  * which our 402 challenge already carries), so the buyer needs only USDC and
  * never SOL for gas.
  *
  * This is a BROWSER CHECKOUT helper only. Payment verification and settlement
- * for BOTH rails happen in payments.ts via the x402 facilitator
- * (`useFacilitator` from x402/verify) — this module is never in that path.
+ * for BOTH rails happen in payments.ts through the x402 v2 facilitator client
+ * in x402.ts — this module is never in that path.
  *
  * Mounted at /api/x402-checkout — the path the modal posts to by default.
  */

@@ -23,25 +23,32 @@ curl -s http://localhost:4023/.well-known/x402 | jq '.resources[] | {resource, p
 
 ## 2. Pay — pick a rail
 
-An unpaid call to a paid route returns `402` with two `accepts` entries:
+An unpaid call to a paid route returns `402` (x402 v2) with the `PaymentRequired`
+object in the `PAYMENT-REQUIRED` header and the body, holding two `accepts` entries
+with CAIP-2 network ids:
 
-| Rail | Network | Asset | payTo |
+| Rail | Network (default / mainnet) | Asset | payTo |
 |---|---|---|---|
-| EVM | `base-sepolia` / `base` | USDC `0x036CbD…dCF7e` | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
-| Solana | `solana-devnet` / `solana` | USDC `4zMMC9…ncDU` | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
+| EVM | `eip155:84532` / `eip155:8453` | USDC `0x036CbD…dCF7e` | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
+| Solana | `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` / `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` | USDC `4zMMC9…ncDU` (Devnet) | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
 
 An agent holding an EVM key uses the first entry; an agent holding a Solana
-keypair uses the second. Each rail is verified and settled by **its own**
-facilitator — `https://x402.org/facilitator` for Base,
-`https://facilitator.payai.network` for Solana — because no single facilitator
-here settles both. The server routes to the right one based on the rail the
-payment arrived on; from the client's side nothing changes.
+keypair uses the second. One facilitator verifies and settles both rails:
+`https://x402.org/facilitator` on testnets, `https://facilitator.payai.network`
+on mainnet. `POST /buy/:listingId` settles before the token moves; `POST /list`
+settles only after the listing is created.
 
 ```ts
-import { wrapFetchWithPayment } from "x402-fetch";
+import { x402Client, wrapFetchWithPayment } from "@x402/fetch";
+import { ExactEvmScheme } from "@x402/evm/exact/client";
 import { privateKeyToAccount } from "viem/accounts";
 
-const payFetch = wrapFetchWithPayment(fetch, privateKeyToAccount(process.env.PRIVATE_KEY));
+const client = new x402Client().register("eip155:*", new ExactEvmScheme(privateKeyToAccount(process.env.PRIVATE_KEY)));
+// @x402/fetch has no spending cap of its own: refuse anything above $1.
+client.onBeforePaymentCreation(async ({ selectedRequirements }) =>
+  BigInt(selectedRequirements.amount) > 1_000_000n ? { abort: true, reason: "over cap" } : undefined,
+);
+const payFetch = wrapFetchWithPayment(fetch, client);
 
 // free: browse the market
 const { listings } = await (await fetch(`${BASE}/listings`)).json();
@@ -57,27 +64,27 @@ bought.token.holder;       // now the agent's wallet
 bought.transfer.payout;    // what the operator owes the seller
 ```
 
-On the Solana side, the `accepts` entry carries `extra.feePayer` — the Solana
-facilitator's sponsor account that pays the SOL network fee, so an agent needs
-only USDC, never SOL for gas. That value is read from the Solana facilitator's
-`/supported` endpoint at runtime, so pointing `SOLANA_FACILITATOR_URL`
-elsewhere automatically advertises that facilitator's sponsor instead.
+On the Solana side, the `accepts` entry carries `extra.feePayer` — the
+facilitator's account that pays the SOL network fee, so an agent needs only USDC,
+never SOL for gas. That value is read from the facilitator's `/supported` list at
+startup, so pointing `FACILITATOR_URL` elsewhere advertises that facilitator's fee
+payer instead. A Solana agent registers `ExactSvmScheme` from
+`@x402/svm/exact/client` for `"solana:*"` on the same client.
 
 ### Protocol version and route schemas
 
-This service speaks **x402 v1** — the challenge above is `{"x402Version": 1, "accepts": [...]}`,
-which is what the `x402-fetch` client shipped in `examples/` understands. x402 v2
-reshapes the challenge (schemas move to `extensions.bazaar.schema`, networks become
-CAIP-2 ids) and would break those clients, so v2 is a planned future upgrade for
-agentcash compatibility rather than something to expect from this endpoint today.
+This service speaks **x402 v2**: `{"x402Version": 2, "resource": {...}, "accepts": [...], "extensions": {...}}`,
+with CAIP-2 network ids. v1 clients (`x402-fetch` 1.x) send an `X-PAYMENT` header
+with a v1 payload; this server answers that with a 402 asking for `PAYMENT-SIGNATURE`.
+Use a v2 client such as `@x402/fetch`.
 
-Every `accepts[]` entry carries an `outputSchema` pair generated from `openapi.json`,
+The challenge carries the Bazaar discovery extension, generated from `openapi.json`,
 so the challenge itself tells you how to spend your money:
 
 | Field | What it is |
 |---|---|
-| `outputSchema.input` | How to invoke the route — HTTP method plus its path/query parameters or JSON body fields |
-| `outputSchema.output` | JSON Schema of the paid `200` body, i.e. exactly what you are buying |
+| `extensions.bazaar.info.input` | How to invoke the route — HTTP method plus its path/query parameters or JSON body fields |
+| `extensions.bazaar.schema` | JSON Schema of the input and of the paid `200` body, i.e. exactly what you are buying |
 
 An agent can therefore construct a valid call and validate the artifact it receives
 straight from the 402, with no out-of-band documentation.
@@ -92,9 +99,9 @@ curl -s -X POST http://localhost:4023/verify -H 'content-type: application/json'
 # {"valid": true}
 ```
 
-The `X-PAYMENT-RESPONSE` header on every paid 200 carries the settlement
-receipt, so an agent can log `{ rail, network, transaction, payer }` next to the
-artifact it paid for.
+The `PAYMENT-RESPONSE` header on every paid 200 carries the facilitator's x402 v2
+settlement receipt, so an agent can log `{ success, transaction, network, payer }`
+next to the artifact it paid for.
 
 ## 4. MCP integration
 

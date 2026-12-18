@@ -7,7 +7,7 @@ A secondary market for held bookings. The unit of trade is a **booking token**: 
 ## Endpoints
 
 ### POST /list — $0.005
-List a booking token you hold. Returns the signed listing.
+List a booking token you hold. Returns the signed listing. The fee settles only after the listing is created, so a rejected request (403, 404, 409, 410, 400) is not charged; `settlement.transaction` is `null` in the body and the transaction is in the `PAYMENT-RESPONSE` header.
 
 Request body:
 ```json
@@ -52,8 +52,8 @@ Response `201`:
   "algorithm": "HMAC-SHA256",
   "settlement": {
     "rail": "evm",
-    "network": "base-sepolia",
-    "transaction": "0xabc…",
+    "network": "eip155:84532",
+    "transaction": null,
     "payer": "0xPayer…",
     "amount": "5000"
   }
@@ -154,7 +154,7 @@ Response `200`:
   },
   "settlement": {
     "rail": "solana",
-    "network": "solana-devnet",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "transaction": "5Kq…signature…",
     "payer": "BuyerPubkey…",
     "amount": "750000"
@@ -164,9 +164,9 @@ Response `200`:
 
 The 402 challenge comes back **before** the listing id is resolved or the buyer wallet is
 parsed, so this route is always quotable — an unknown id is quoted at the default ask of
-$0.25. That also means payment settles before the sale is attempted: browse `GET /listings`
-(free) and confirm the listing is still `open` before paying, or you will pay for a
-404/409/410.
+$0.25. This route settles the payment before the sale is attempted (the token must not
+move unless the buyer's USDC did), so browse `GET /listings` (free) and confirm the listing
+is still `open` before paying, or you will pay for a 404/409/410.
 
 ### POST /bookings — free
 Mint a booking token held by a wallet on either rail. Free — this is the market's inventory.
@@ -249,7 +249,7 @@ Response `200`:
       "algorithm": "HMAC-SHA256",
       "settlement": {
         "rail": "evm",
-        "network": "base-sepolia",
+        "network": "eip155:84532",
         "transaction": "0xabc…",
         "payer": "0xPayer…",
         "amount": "5000"
@@ -293,8 +293,8 @@ Response `200`:
   "algorithm": "HMAC-SHA256",
   "settlement": {
     "rail": "evm",
-    "network": "base-sepolia",
-    "transaction": "0xabc…",
+    "network": "eip155:84532",
+    "transaction": null,
     "payer": "0xPayer…",
     "amount": "5000"
   }
@@ -440,38 +440,39 @@ Response `200`:
 
 **Pay in USDC on Base or Solana — your client picks the rail.**
 
-Every paid route answers an unpaid request with `402` and an `accepts` array
-holding both rails:
+Every paid route answers an unpaid request with `402` (x402 v2): the `PaymentRequired`
+object in the `PAYMENT-REQUIRED` header (base64) and the body, with an `accepts` array
+holding both rails (trimmed):
 
 ```json
 {
-  "x402Version": 1,
+  "x402Version": 2,
+  "resource": { "url": "{BASE_URL}/list", "serviceName": "x402-transfer-market" },
   "accepts": [
-    { "scheme": "exact", "network": "base-sepolia", "asset": "USDC (0x036CbD53842c5426634e7929541eC2318f3dCF7e)",
-      "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "maxAmountRequired": "<base units, 6 decimals>" },
-    { "scheme": "exact", "network": "solana-devnet", "asset": "USDC (4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU)",
-      "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "maxAmountRequired": "<base units, 6 decimals>",
-      "extra": { "feePayer": "<facilitator sponsor>" } }
-  ]
+    { "scheme": "exact", "network": "eip155:84532", "asset": "USDC (0x036CbD53842c5426634e7929541eC2318f3dCF7e)",
+      "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402", "amount": "<atomic units, 6 decimals>" },
+    { "scheme": "exact", "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", "asset": "USDC (4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU)",
+      "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW", "amount": "<atomic units, 6 decimals>",
+      "extra": { "feePayer": "<the facilitator's fee payer>" } }
+  ],
+  "extensions": { "bazaar": { … } }
 }
 ```
 
-- Protocol: **x402** (HTTP 402). Asset **USDC** on both rails.
-- EVM networks: `base-sepolia` (default) or `base` (`NETWORK=base`).
-- Solana networks: `solana-devnet` (default) or `solana` (`SOLANA_NETWORK=mainnet-beta`).
-- Facilitators — **one per rail, they are not interchangeable**:
-  - EVM: `https://x402.org/facilitator` (`FACILITATOR_URL`)
-  - Solana: `https://facilitator.payai.network` (`SOLANA_FACILITATOR_URL`) — the x402.org facilitator does not settle Solana.
-- Pay via `x402-fetch` (EVM), a Solana x402 client, or any x402-capable client: call the route, read `402`, pick an entry from `accepts`, sign, retry with the `X-PAYMENT` header. You get the artifact in the `200` body plus an `X-PAYMENT-RESPONSE` header carrying the settlement receipt (`{ rail, network, transaction, payer }`).
+- Protocol: **x402 v2** (HTTP 402). Asset **USDC** on both rails. Networks are CAIP-2 ids.
+- EVM: `eip155:84532` Base Sepolia (default) or `eip155:8453` Base (`NETWORK=base`).
+- Solana follows `NETWORK`: `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` Devnet (default) or `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` mainnet.
+- Facilitator: one for both rails, `https://x402.org/facilitator` on testnets and `https://facilitator.payai.network` on mainnet (`FACILITATOR_URL` overrides).
+- Pay via `@x402/fetch` (with `@x402/evm` or `@x402/svm`) or any x402 v2 client: call the route, read `402`, pick an entry from `accepts`, sign, retry with the `PAYMENT-SIGNATURE` header. You get the artifact in the `200` body plus a `PAYMENT-RESPONSE` header carrying the facilitator's `SettleResponse` (`{ success, transaction, network, payer }`). `POST /list` settles only if it answers below 400; `POST /buy/:listingId` settles before the handler.
 
 ## Error codes
 
 | Status | Code | Meaning |
 |---|---|---|
-| 402 | — | Payment required — dual-rail x402 challenge with `accepts[]` |
+| 402 | — | Payment required, or the payment failed verification/settlement — dual-rail x402 v2 challenge with `accepts[]` |
 | 400 | `INVALID_WALLET` | A wallet field is neither an EVM address nor a Solana pubkey |
 | 400 | `SELF_PURCHASE` | Buyer wallet already holds the token |
-| 403 | `NOT_HOLDER` | `holderKey` does not match the current holder |
+| 403 | `NOT_HOLDER` | `holderKey` does not match the current holder (on `POST /list`: not charged) |
 | 404 | `TOKEN_NOT_FOUND` | Unknown tokenId |
 | 404 | `LISTING_NOT_FOUND` | Unknown listingId — payment has settled, check `GET /listings/:id` first |
 | 404 | `TRANSFER_NOT_FOUND` | Unknown transferId |

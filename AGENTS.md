@@ -14,7 +14,8 @@ x402-transfer-market is a TypeScript Express service that resells held bookings 
 ## Repository layout
 
 - `src/server.ts`: Express app, paywall config, routes
-- `src/payments.ts`: dual-rail x402 paywall (per-rail facilitator, settles before the handler runs)
+- `src/payments.ts`: dual-rail x402 v2 paywall (one facilitator for both rails; `POST /list` settles after the handler answers < 400 and rolls the listing back if settlement fails, `POST /buy/:listingId` settles first), plus a shim for the browser modal's `X-PAYMENT` header
+- `src/x402.ts`: shared x402 v2 protocol layer on the official `@x402/*` packages (rails, CAIP-2 networks, headers, facilitator client, live `/.well-known/x402`); do not edit it per repo
 - `src/service.ts`: mint, list, buy logic, ask limits (`LIST_FEE`, `MIN_ASK`, `MAX_ASK`, `DEFAULT_ASK`)
 - `src/sign.ts`: HMAC-SHA256 signing and `verify`; `SIGNING_SECRET` defaults to a public dev value
 - `src/store.ts`: JSON file store under `DATA_DIR` (`tokens.json`, `listings.json`, `transfers.json`)
@@ -39,7 +40,7 @@ cp .env.example .env
 | start built server | `npm start` |
 | example paid client | `PRIVATE_KEY=0x... npm run client` |
 
-There is no test suite and no lint script. Run `npm run build` (tsc) before finishing a change. Because payment settles before the handlers run, validate input in a way that does not charge callers when you change routes.
+There is no test suite and no lint script. Run `npm run build` (tsc) before finishing a change. Settle-first routes (`settleFirst` in `server.ts`) charge before their handler runs, so validate input in a way that does not charge callers when you change routes; a handler on a settle-after route that changes state should register `res.locals.x402Rollback`.
 
 ## Conventions
 
