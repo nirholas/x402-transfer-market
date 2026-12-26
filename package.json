@@ -40,21 +40,21 @@
     "@solana/spl-token": "^0.4.9",
     "@solana/web3.js": "^1.99.0",
     "@three-ws/x402-payment-modal": "^1.2.1",
-    "@x402/core": "^2.34.0",
-    "@x402/evm": "^2.34.0",
-    "@x402/extensions": "^2.34.0",
-    "@x402/svm": "^2.34.0",
+    "@x402/core": "^2.35.0",
+    "@x402/evm": "^2.35.0",
+    "@x402/extensions": "^2.35.0",
+    "@x402/svm": "^2.35.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
-    "@x402/fetch": "^2.34.0",
+    "@x402/fetch": "^2.35.0",
     "bigint-buffer": "file:vendor/bigint-buffer",
     "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "viem": "^2.58.13"
+    "typescript": "^7.1.2",
+    "viem": "^2.58.15"
   },
   "engines": {
     "node": "^22.20.0 || >=24.5.0"
